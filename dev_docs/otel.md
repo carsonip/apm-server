@@ -89,12 +89,12 @@ Ideally, we would like to support the following:
  - gRPC requests coming over TLS
  - gRPC requests coming over h2c
 
-We support all of these with https://github.com/elastic/gmux. Below is a summary of how it works.
+`internal/beater/h2mux` does this on the server's own listener. It installs an ALPN handler for "h2".
+The handler decodes HTTP/2 frames until it finds the content-type header. If the content-type is
+"application/grpc", the original bytes are forwarded to the gRPC server. Otherwise the connection is served
+as ordinary HTTP/2.
 
-gmux installs an ALPN handler for "h2", HTTP/2 ALPN identifier. The handler creates a low-level HTTP/2
-"framer", and decodes frames until it finds a settings frame with the Content-Type header. If the Content-Type
-is "application/grpc", the original payload is forwarded onto a gRPC server. Otherwise, we pass the connection
-off to the net/http server for plain old HTTP/2 request handling.
+The handler is installed directly on `TLSNextProto["h2"]`. It does not call `http2.ConfigureServer` on Go 1.27,
+because that registers net/http's built-in HTTP/2 server and the sniffer would never run.
 
-For h2c, gmux assumes all h2c requests are for gRPC and sends them on to the gRPC server. We could also perform
-the Content-Type header check there, but we do not support h2c apart from gRPC.
+For h2c, every prior-knowledge connection is sent to the gRPC server. Non-gRPC h2c is not supported.

@@ -31,9 +31,9 @@ import (
 	"golang.org/x/net/netutil"
 
 	"github.com/elastic/apm-server/internal/beater/config"
+	"github.com/elastic/apm-server/internal/beater/h2mux"
 	"github.com/elastic/beats/v7/pkg/logp"
 	"github.com/elastic/beats/v7/pkg/transport/tlscommon"
-	"github.com/elastic/gmux"
 )
 
 type httpServer struct {
@@ -69,11 +69,11 @@ func newHTTPServer(
 		server.TLSConfig = tlsServerConfig.BuildServerConfig("")
 	}
 
-	// Configure the server with gmux. The returned net.Listener will receive
-	// gRPC connections, while all other requests will be handled by s.Handler.
+	// Split gRPC from ordinary HTTP on this server. The returned net.Listener
+	// receives gRPC connections; every other request is handled by server.Handler.
 	//
-	// grpcListener is closed when the HTTP server is shutdown.
-	grpcListener, err := gmux.ConfigureServer(server, nil)
+	// grpcListener is closed when the HTTP server is shut down.
+	grpcListener, err := h2mux.Configure(server)
 	if err != nil {
 		return nil, err
 	}
